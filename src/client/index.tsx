@@ -96,8 +96,8 @@ export async function apply(ctx: Context) {
         };
       };
       let pendingChart: ChatPillar[] | undefined;
-      ctx.slots.inject("tool.call.toolview", () =>
-        ctx.slots.register({ name: "tool.call.toolview", key: "fortune_bazi" }, (props) => (
+      ctx.slots.inject("conversation.chat.turnTail", () =>
+        ctx.slots.register({ name: "conversation.chat.turnTail", id: "kaitu-fortune-bazi" }, (props) => (
           <ChartTool
             {...props}
             open={(pillars) => {

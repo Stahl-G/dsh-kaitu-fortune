@@ -18,7 +18,24 @@ test("opens the four pillars calculated by the chat tool", async () => {
   };
   const text = JSON.stringify(await compute("bazi", args));
   const open = vi.fn();
-  const view = create(React.createElement(ChartTool, { block: { content: [{ type: "text", text }] }, open }));
+  const view = create(
+    React.createElement(ChartTool, {
+      turn: { turn: 2 },
+      useChat: (select) =>
+        select({
+          locations: { getTurn: (turn) => (turn === 2 ? ["chart"] : []) },
+          nodes: {
+            get: () => ({
+              kind: "tool-call",
+              data: {
+                root: { kind: "tool-result", name: "fortune_bazi", content: [{ type: "text", text }] },
+              },
+            }),
+          },
+        }),
+      open,
+    }),
+  );
   try {
     act(() => view.root.findByType("button").props.onClick());
     const pillars = open.mock.calls[0]?.[0];
