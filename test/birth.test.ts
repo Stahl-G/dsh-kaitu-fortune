@@ -27,6 +27,13 @@ test("准确时间：保存后排盘参数带出生城市的经纬度和时区",
     cityId: shanghai(),
   });
   expect(readBirth(at)).toEqual(birth);
+  const myBirth = fortuneTools(at).find((tool) => tool.name === "fortune_my_birth");
+  expect(await myBirth?.run({})).toStrictEqual({
+    saved: true,
+    calendar: birth.calendar,
+    city: birth.city,
+    chartArgs: chartArgs(birth),
+  });
   const chart = (await compute("bazi", chartArgs(birth))) as { 四柱: { 干支: string }[] };
   expect(chart.四柱.map((pillar) => pillar.干支)).toEqual(["庚午", "辛巳", "庚辰", "癸未"]);
 });
@@ -118,7 +125,12 @@ test("挑定的时辰存进出生信息：重读还在，排盘和给模型的�
   const birth = await saveBirth(at, input);
   expect(birth.candidates).toHaveLength(2);
   const myBirth = fortuneTools(at).find((tool) => tool.name === "fortune_my_birth");
-  expect(await myBirth?.run({})).toMatchObject({ chartArgs: undefined });
+  const unpicked = await myBirth?.run({});
+  expect(unpicked).not.toHaveProperty("chartArgs");
+  expect(unpicked).not.toHaveProperty("picked");
+  expect(unpicked).toMatchObject({
+    candidates: expect.arrayContaining([expect.objectContaining({ chartArgs: expect.any(Object) })]),
+  });
 
   const picked = pickCandidate(at, 1);
   expect(readBirth(at)).toEqual(picked);

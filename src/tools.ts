@@ -129,18 +129,18 @@ export function fortuneTools(dir: string): FortuneTool[] {
       async run() {
         const birth = readBirth(dir);
         if (!birth) return { saved: false };
+        const candidates = birth.candidates?.map((candidate) => ({
+          ...candidate,
+          chartArgs: chartArgs(birth, candidate.at),
+        }));
+        const canChart = !candidates || candidates.length <= 1 || birth.picked !== undefined;
         return {
           saved: true,
           calendar: birth.calendar,
           city: birth.city,
-          // 只有一种可能或用户已挑定时直接给参数；否则由用户选，不替他取第一个
-          chartArgs:
-            (birth.candidates?.length ?? 0) > 1 && birth.picked === undefined ? undefined : chartArgs(birth),
-          picked: birth.picked,
-          candidates: birth.candidates?.map((candidate) => ({
-            ...candidate,
-            chartArgs: chartArgs(birth, candidate.at),
-          })),
+          ...(canChart && { chartArgs: chartArgs(birth) }),
+          ...(birth.picked !== undefined && { picked: birth.picked }),
+          ...(candidates && { candidates }),
         };
       },
     },

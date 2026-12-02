@@ -92408,8 +92408,7 @@ function mbtiTool(dir) {
     async run(args) {
       const { session, next, answered, total, records } = mbtiAction(dir, args);
       return {
-        sessionId: session?.id,
-        mode: session?.mode,
+        ...session && { sessionId: session.id, mode: session.mode },
         next,
         answered,
         total,
@@ -92548,17 +92547,18 @@ function fortuneTools(dir) {
       async run() {
         const birth = readBirth(dir);
         if (!birth) return { saved: false };
+        const candidates2 = birth.candidates?.map((candidate) => ({
+          ...candidate,
+          chartArgs: chartArgs(birth, candidate.at)
+        }));
+        const canChart = !candidates2 || candidates2.length <= 1 || birth.picked !== void 0;
         return {
           saved: true,
           calendar: birth.calendar,
           city: birth.city,
-          // 只有一种可能或用户已挑定时直接给参数；否则由用户选，不替他取第一个
-          chartArgs: (birth.candidates?.length ?? 0) > 1 && birth.picked === void 0 ? void 0 : chartArgs(birth),
-          picked: birth.picked,
-          candidates: birth.candidates?.map((candidate) => ({
-            ...candidate,
-            chartArgs: chartArgs(birth, candidate.at)
-          }))
+          ...canChart && { chartArgs: chartArgs(birth) },
+          ...birth.picked !== void 0 && { picked: birth.picked },
+          ...candidates2 && { candidates: candidates2 }
         };
       }
     },
