@@ -78,10 +78,14 @@ test("a mounted workbench replaces form fields for each handoff and does not sav
   const { FortunePage } = await import("../src/client/App.js");
   const charts = chartHandoff();
   const operations: string[] = [];
+  let finishMatch: (cities: object[]) => void = () => {};
   const request = async <T,>(operation: string) => {
     operations.push(operation);
     if (operation === "state") return { birth: null, stored: null } as T;
-    if (operation === "cities") return [] as T;
+    if (operation === "cities")
+      return (await new Promise<object[]>((resolve) => {
+        finishMatch = resolve;
+      })) as T;
     return { records: [], questions: [] } as T;
   };
   const initial = {
@@ -104,10 +108,17 @@ test("a mounted workbench replaces form fields for each handoff and does not sav
     const inputs = () => view?.root.findAllByType("input") ?? [];
     const year = () => inputs().find((i) => i.props.type === "number")?.props.value;
     expect(year()).toBe("1990");
+    const save = () => view?.root.findAllByType("button").find((b) => b.props.type === "submit");
+    expect(save()?.props.disabled).toBe(true);
+    await act(async () => {
+      finishMatch([{ zh: "上海", name: "Shanghai", geonameid: 1796236 }]);
+    });
+    expect(save()?.props.disabled).toBe(false);
     await act(async () => {
       charts.open({ ...initial, year: 2001, birthPlace: "成都" });
     });
     expect(year()).toBe("2001");
+    expect(save()?.props.disabled).toBe(true);
     expect(inputs().some((i) => i.props.value === "成都")).toBe(true);
     expect(operations).not.toContain("saveBirth");
   } finally {
