@@ -14,7 +14,7 @@ import {
 import { type ConnectTasks, taskProposer } from "../tasks.js";
 import { FortunePage, type Request, type Watch } from "./App.js";
 
-import { ChartTool, type ChatPillar } from "./ChatChart.js";
+import { ChartTool, chartHandoff } from "./ChatChart.js";
 
 export const inject = ["slots", "remote", "layout"];
 const panel = "kaitu-fortune" as MainPanelId;
@@ -95,29 +95,24 @@ export async function apply(ctx: Context) {
           void fiber.dispose();
         };
       };
-      let pendingChart: ChatPillar[] | undefined;
+      const charts = chartHandoff();
       ctx.slots.inject("conversation.chat.turnTail", () =>
         ctx.slots.register({ name: "conversation.chat.turnTail", id: "kaitu-fortune-bazi" }, (props) => (
           <ChartTool
             {...props}
-            open={(pillars) => {
-              pendingChart = pillars;
+            open={(draft) => {
+              charts.open(draft);
               ctx.layout.selectPanel(panel);
             }}
           />
         )),
       );
-      const takeChart = () => {
-        const chart = pendingChart;
-        pendingChart = undefined;
-        return chart;
-      };
       ctx.slots.inject("main", () =>
         ctx.slots.register(
           {
             name: "main",
             key: panel,
-            inject: () => ({ request, watch, connectChat, connectTasks, takeChart }),
+            inject: () => ({ request, watch, connectChat, connectTasks, connectChart: charts.connect }),
           },
           FortunePage,
         ),

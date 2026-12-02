@@ -1,10 +1,12 @@
 import * as React from "react";
 import { act, create } from "react-test-renderer";
 import { expect, test, vi } from "vitest";
-import { ChartTool, ChatChart } from "../src/client/ChatChart.js";
-import { compute } from "../src/tools.js";
+import { ChartTool, chartHandoff } from "../src/client/ChatChart.js";
 
-test("opens the four pillars calculated by the chat tool", async () => {
+vi.mock("../src/client/Astro.js", () => ({ Astro: () => null }));
+vi.mock("../src/client/Mbti.js", () => ({ Mbti: () => null }));
+
+test("delivers the clicked tool birth draft before mount and on subsequent clicks", async () => {
   vi.stubGlobal("React", React);
   const args = {
     gender: "female",
@@ -13,10 +15,11 @@ test("opens the four pillars calculated by the chat tool", async () => {
     birthDay: 3,
     birthHour: 14,
     birthMinute: 0,
+    birthPlace: "上海",
     longitude: 121.47,
     timezone: "Asia/Shanghai",
   };
-  const text = JSON.stringify(await compute("bazi", args));
+  const handoff = chartHandoff();
   const open = vi.fn();
   const view = create(
     React.createElement(ChartTool, {
@@ -28,26 +31,87 @@ test("opens the four pillars calculated by the chat tool", async () => {
             get: () => ({
               kind: "tool-call",
               data: {
-                root: { kind: "tool-result", name: "fortune_bazi", content: [{ type: "text", text }] },
+                root: { kind: "tool-result", name: "fortune_bazi", call: { argsRaw: JSON.stringify(args) } },
               },
             }),
           },
         }),
-      open,
+      open: handoff.open,
     }),
   );
   try {
     act(() => view.root.findByType("button").props.onClick());
-    const pillars = open.mock.calls[0]?.[0];
-    view.update(React.createElement(ChatChart, { pillars }));
-    expect(view.root.findAllByType("strong").map((p) => p.children.join(""))).toEqual([
-      "庚午",
-      "庚辰",
-      "戊辰",
-      "己未",
-    ]);
+    const disconnect = handoff.connect(open);
+    expect(open).toHaveBeenCalledWith({
+      year: 1990,
+      month: 5,
+      day: 3,
+      time: { hour: 14, minute: 0 },
+      gender: "female",
+      calendar: "solar",
+      birthPlace: "上海",
+      leapMonth: undefined,
+    });
+    act(() => view.root.findByType("button").props.onClick());
+    expect(open).toHaveBeenCalledTimes(2);
+    disconnect();
+    act(() => view.root.findByType("button").props.onClick());
+    expect(open).toHaveBeenCalledTimes(2);
   } finally {
     view.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a mounted workbench replaces form fields for each handoff and does not save the drafts", async () => {
+  vi.stubGlobal("React", React);
+  vi.stubGlobal("window", { location: { hash: "" } });
+  vi.stubGlobal("document", { documentElement: { style: {} }, body: { hasAttribute: () => false } });
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal(
+    "MutationObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const { FortunePage } = await import("../src/client/App.js");
+  const charts = chartHandoff();
+  const operations: string[] = [];
+  const request = async <T,>(operation: string) => {
+    operations.push(operation);
+    if (operation === "state") return { birth: null, stored: null } as T;
+    if (operation === "cities") return [] as T;
+    return { records: [], questions: [] } as T;
+  };
+  const initial = {
+    year: 1990,
+    month: 5,
+    day: 3,
+    calendar: "solar",
+    gender: "female",
+    time: { hour: 14, minute: 0 },
+    birthPlace: "上海",
+  } as const;
+  charts.open(initial);
+  let view: ReturnType<typeof create> | undefined;
+  try {
+    await act(async () => {
+      view = create(
+        React.createElement(FortunePage, { request, watch: () => () => {}, connectChart: charts.connect }),
+      );
+    });
+    const inputs = () => view?.root.findAllByType("input") ?? [];
+    const year = () => inputs().find((i) => i.props.type === "number")?.props.value;
+    expect(year()).toBe("1990");
+    await act(async () => {
+      charts.open({ ...initial, year: 2001, birthPlace: "成都" });
+    });
+    expect(year()).toBe("2001");
+    expect(inputs().some((i) => i.props.value === "成都")).toBe(true);
+    expect(operations).not.toContain("saveBirth");
+  } finally {
+    view?.unmount();
     vi.unstubAllGlobals();
   }
 });

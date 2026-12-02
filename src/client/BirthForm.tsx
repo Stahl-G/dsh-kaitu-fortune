@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Birth, BirthInput } from "../birth.js";
 import type { City } from "../cities.js";
 import type { Request } from "./App.js";
+import type { BirthDraft } from "./ChatChart.js";
 import css from "./Fortune.module.css";
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -13,7 +14,7 @@ export function BirthForm({
   onCancel,
 }: {
   request: Request;
-  birth: Birth | null;
+  birth: Birth | BirthDraft | null;
   onSaved: (birth: Birth) => void;
   onCancel?: () => void;
 }) {
@@ -29,8 +30,11 @@ export function BirthForm({
   const [from, setFrom] = useState(birth && "from" in birth.time ? birth.time.from : "");
   const [to, setTo] = useState(birth && "to" in birth.time ? birth.time.to : "");
   const [gender, setGender] = useState(birth?.gender ?? "female");
-  const [city, setCity] = useState<City | null>(birth?.city ?? null);
-  const [query, setQuery] = useState(birth?.city.zh ?? "");
+  const [city, setCity] = useState<City | null>(birth && "city" in birth ? birth.city : null);
+  const [query, setQuery] = useState(
+    city?.zh ?? (birth && "birthPlace" in birth ? (birth.birthPlace ?? "") : ""),
+  );
+  const initialPlace = birth && "birthPlace" in birth ? birth.birthPlace : undefined;
   const [matches, setMatches] = useState<City[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -39,11 +43,19 @@ export function BirthForm({
     if (city && query === city.zh) return setMatches([]);
     if (!query.trim()) return setMatches([]);
     let active = true;
-    void request<City[]>("cities", { query }).then((found) => active && setMatches(found));
+    void request<City[]>("cities", { query }).then((found) => {
+      if (!active) return;
+      const exact =
+        query === initialPlace ? found.filter((item) => item.zh === query || item.name === query) : [];
+      if (exact.length === 1 && exact[0]) {
+        setCity(exact[0]);
+        setQuery(exact[0].zh);
+      } else setMatches(found);
+    });
     return () => {
       active = false;
     };
-  }, [query, city, request]);
+  }, [query, city, request, initialPlace]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
