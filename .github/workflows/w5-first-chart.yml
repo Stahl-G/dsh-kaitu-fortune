@@ -14,7 +14,7 @@ jobs:
           path: before
       - uses: actions/checkout@v4
         with:
-          ref: 31b2d5efafc49d12d2b00527c4a36dc91656df46
+          ref: eca2770e6fcdfb31223ff94250d6b6bb86f1fe34
           path: after
       - uses: pnpm/action-setup@v4
         with:
@@ -99,8 +99,8 @@ jobs:
            
            const send=page.getByRole('button',{name:/^(?:Send message|发送消息)$/u});
            await page.evaluate(()=>{window.m={};document.addEventListener('click',()=>window.m.start??=performance.now(),{capture:true});function frame(){const s=window.m;if(s.start){const tab=document.querySelector('#fortune-tab-chinese');if(tab?.getBoundingClientRect().width)s.workbench??=performance.now()-s.start;const p=document.querySelector('#fortune-panel');if(p?.innerText.includes('年柱')&&p.innerText.includes('时柱'))s.chart??=performance.now()-s.start}requestAnimationFrame(frame)}frame()});
-           t=performance.now();await send.click();event('发送原句');await page.getByText('请补充出生性别。',{exact:true}).first().waitFor();event('看到性别补问');await edit.fill('合成资料，女');await send.click();event('补充性别');
-           const done=page.getByText('已排好八字。',{exact:true}).first();const deadline=Date.now()+12000;
+           t=performance.now();await send.click();event('发送原句');await page.locator('p').filter({hasText:'请补充出生性别。'}).last().waitFor();event('看到性别补问');await edit.fill('合成资料，女');await send.click();event('补充性别');
+           const done=page.locator('p').filter({hasText:'已排好八字。'}).last();const deadline=Date.now()+12000;
            while(!await done.isVisible()&&Date.now()<deadline){if(await allow.isVisible()){await allow.click();event('允许一次')}await page.waitForTimeout(80)}await done.waitFor();event('收到排盘回执');
            const button=name=>page.getByRole('button',{name,exact:true});const tab=name=>page.getByRole('tab',{name,exact:true});const fill=async(n,v)=>{await page.getByLabel(n,{exact:true}).fill(v);event(n)};
            if(label.startsWith('after')){await button('查看八字命盘').click();event('查看八字命盘')}else{
@@ -109,8 +109,8 @@ jobs:
             await fill('出生年','1990');await fill('月','5');await fill('日','3');await fill('出生时间','14:00');await page.getByPlaceholder('例如 上海、Chengdu').fill('上海');await page.locator('form button').filter({hasText:'上海'}).first().click();event('选上海');await button('保存').click();event('保存')}
            await page.getByRole('heading',{name:'八字',exact:true}).waitFor();await page.getByText('时柱',{exact:true}).waitFor();await page.waitForFunction(()=>window.m.chart);Object.assign(trace,await page.evaluate(()=>window.m));delete trace.start;
            const chartBox=page.getByRole('heading',{name:'八字',exact:true}).locator('..').locator('xpath=ancestor-or-self::section[1]');trace.pillars=await chartBox.innerText();await chartBox.scrollIntoViewIfNeeded();await page.screenshot({path:join(dir,label+'-chart.png')});
-           await tab('塔罗').click();event('打开塔罗');trace.tarotForm=await page.locator('form').isVisible();trace.tarotEdit=await button('修改出生信息').isVisible();await page.screenshot({path:join(dir,label+'-tarot.png')});
-           if(label==='after-1'){await tab('中式').click();await button('查看我的出生资料').click();await fill('出生年','1990');await fill('月','5');await fill('日','3');await page.getByRole('checkbox',{name:/不确定具体时间/}).check();await fill('大约从','08:00');await fill('到','10:30');await page.getByPlaceholder('例如 上海、Chengdu').fill('上海');await page.locator('form button').filter({hasText:'上海'}).first().click();await button('保存').click();const choice=page.getByRole('button',{name:/日 .+时$/});await choice.first().waitFor();trace.options=await choice.allTextContents();await choice.last().click();trace.picked=await choice.last().getAttribute('aria-pressed');await page.getByRole('heading',{name:'八字',exact:true}).waitFor()}
+           if(label.startsWith('before')){page.once('dialog',d=>d.accept());await button('删除我的资料').click();await page.getByRole('heading',{name:'出生信息',exact:true}).waitFor()}await tab('塔罗').click();event('打开塔罗');trace.tarotForm=await page.locator('form').isVisible();trace.tarotEdit=await button('修改出生信息').isVisible();await page.screenshot({path:join(dir,label+'-tarot.png')});
+           if(label==='after-1'){await tab('中式').click();await button('查看我的出生资料').click();await fill('出生年','1990');await fill('月','5');await fill('日','3');await page.getByRole('checkbox',{name:/不确定具体时间/}).check();await fill('大约从','08:00');await fill('到','10:30');await page.getByPlaceholder('例如 上海、Chengdu').fill('上海');await page.locator('form button').filter({hasText:'上海'}).first().click();await button('保存').click();const choice=page.getByRole('button',{name:/日 .+时$/});await choice.first().waitFor();trace.options=await choice.allTextContents();await choice.last().click();await page.getByRole('heading',{name:'八字',exact:true}).waitFor();trace.picked=await choice.last().getAttribute('aria-pressed');await page.screenshot({path:join(dir,label+'-candidates.png')})}
            trace.resumed=resumed;trace.requested=requested;
           }catch(e){trace.failure=String(e);if(page)trace.screen=(await page.locator('body').ariaSnapshot().catch(()=>'' )).slice(-6500)}finally{console.log(JSON.stringify(trace));await mkdir(dir,{recursive:true});await writeFile(join(dir,label+'.json'),JSON.stringify(trace));await browser?.close();if(child)await stopDshProcess(child);fixture.close();await rm(root,{recursive:true,force:true})}
           N3_EOF
