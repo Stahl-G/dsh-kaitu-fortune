@@ -14,7 +14,7 @@ jobs:
           path: before
       - uses: actions/checkout@v4
         with:
-          ref: 55bfb90d1891c069bcbf416c5d18da40379d62c8
+          ref: 14024e99974e14921d0d9d92c11a3d3eda5d1a1c
           path: after
       - uses: pnpm/action-setup@v4
         with:
