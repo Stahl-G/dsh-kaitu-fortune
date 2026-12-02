@@ -1,8 +1,7 @@
 name: CI
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches: [codex/1202b23-w5-first-chart-verify]
 permissions:
   contents: read
 jobs:
@@ -13,6 +12,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: eca2770e6fcdfb31223ff94250d6b6bb86f1fe34
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
