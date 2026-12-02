@@ -17,6 +17,12 @@ afterEach(() => {
 
 test("UI and Agent share resumable answers, edits replace an answer and only complete tests become records", async () => {
   const dir = home();
+  expect(await mbtiTool(dir).run({ action: "state" })).toStrictEqual({
+    next: null,
+    answered: 0,
+    total: 0,
+    records: [],
+  });
   const state = mbtiAction(dir, { action: "start", mode: "quick" });
   const sessionId = state.session?.id;
   const ids = state.questions.map((q) => q.id);

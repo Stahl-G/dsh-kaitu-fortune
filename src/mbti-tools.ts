@@ -28,8 +28,7 @@ export function mbtiTool(dir: string): FortuneTool {
     async run(args) {
       const { session, next, answered, total, records } = mbtiAction(dir, args);
       return {
-        sessionId: session?.id,
-        mode: session?.mode,
+        ...(session && { sessionId: session.id, mode: session.mode }),
         next,
         answered,
         total,
