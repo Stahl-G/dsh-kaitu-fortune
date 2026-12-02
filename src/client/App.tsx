@@ -6,6 +6,7 @@ import type { ConnectTasks, Propose } from "../tasks.js";
 import { Astro } from "./Astro.js";
 import { BirthForm } from "./BirthForm.js";
 import { ChatContext } from "./Chat.js";
+import { ChatChart, type ChatPillar } from "./ChatChart.js";
 import { Chinese } from "./Chinese.js";
 import css from "./Fortune.module.css";
 import { Mbti } from "./Mbti.js";
@@ -67,11 +68,13 @@ export function FortunePage({
   watch,
   connectChat,
   connectTasks,
+  takeChart,
 }: {
   request: Request;
   watch: Watch;
   connectChat?: ConnectChat;
   connectTasks?: ConnectTasks;
+  takeChart?: () => ChatPillar[] | undefined;
 }) {
   const [propose, setPropose] = useState<Propose>();
   useEffect(() => connectTasks?.((value) => setPropose(() => value)), [connectTasks]);
@@ -79,7 +82,9 @@ export function FortunePage({
   useEffect(() => connectChat?.(setChat), [connectChat]);
   const theme = useTheme();
   const embedded = new URLSearchParams(window.location.hash.slice(1)).get("kaitu-embed") === "1";
-  const [tab, setTab] = useState<Tab>("mbti");
+  const [chart, setChart] = useState(() => takeChart?.());
+  const [tab, setTab] = useState<Tab>(chart ? "chinese" : "mbti");
+  const usesBirth = (tab === "chinese" && !chart) || tab === "astro";
   const [birth, setBirth] = useState<Birth | null | undefined>();
   const [editing, setEditing] = useState(false);
   const [stored, setStored] = useState<Stored | null>(null);
@@ -160,7 +165,7 @@ export function FortunePage({
                   </button>
                 ))}
               </div>
-              {tab !== "mbti" && birth && !editing && (
+              {usesBirth && birth && !editing && (
                 <button type="button" className={css.button} onClick={() => setEditing(true)}>
                   修改出生信息
                 </button>
@@ -171,7 +176,7 @@ export function FortunePage({
                 {error}
               </p>
             )}
-            {tab !== "mbti" &&
+            {usesBirth &&
               (birth === undefined ? (
                 <p className={css.empty}>正在读取…</p>
               ) : editing ? (
@@ -206,7 +211,15 @@ export function FortunePage({
                   setGuessDraft={setGuessDraft}
                 />
               )}
-              {tab === "chinese" && (
+              {tab === "chinese" && chart && (
+                <>
+                  <ChatChart pillars={chart} />
+                  <button className={css.button} type="button" onClick={() => setChart(undefined)}>
+                    查看我的出生资料
+                  </button>
+                </>
+              )}
+              {tab === "chinese" && !chart && (
                 <Chinese
                   request={request}
                   watch={watch}

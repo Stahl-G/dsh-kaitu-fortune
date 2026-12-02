@@ -14,6 +14,8 @@ import {
 import { type ConnectTasks, taskProposer } from "../tasks.js";
 import { FortunePage, type Request, type Watch } from "./App.js";
 
+import { ChartTool, type ChatPillar } from "./ChatChart.js";
+
 export const inject = ["slots", "remote", "layout"];
 const panel = "kaitu-fortune" as MainPanelId;
 declare global {
@@ -93,9 +95,30 @@ export async function apply(ctx: Context) {
           void fiber.dispose();
         };
       };
+      let pendingChart: ChatPillar[] | undefined;
+      ctx.slots.inject("tool.call.toolview", () =>
+        ctx.slots.register({ name: "tool.call.toolview", key: "fortune_bazi" }, (props) => (
+          <ChartTool
+            {...props}
+            open={(pillars) => {
+              pendingChart = pillars;
+              ctx.layout.selectPanel(panel);
+            }}
+          />
+        )),
+      );
+      const takeChart = () => {
+        const chart = pendingChart;
+        pendingChart = undefined;
+        return chart;
+      };
       ctx.slots.inject("main", () =>
         ctx.slots.register(
-          { name: "main", key: panel, inject: () => ({ request, watch, connectChat, connectTasks }) },
+          {
+            name: "main",
+            key: panel,
+            inject: () => ({ request, watch, connectChat, connectTasks, takeChart }),
+          },
           FortunePage,
         ),
       );
