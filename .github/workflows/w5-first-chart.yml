@@ -104,7 +104,7 @@ jobs:
            while(!await done.isVisible()&&Date.now()<deadline){if(await allow.isVisible()){await allow.click();event('允许一次')}await page.waitForTimeout(80)}await done.waitFor();event('收到排盘回执');
            const button=name=>page.getByRole('button',{name,exact:true});const tab=name=>page.getByRole('tab',{name,exact:true});const fill=async(n,v)=>{await page.getByLabel(n,{exact:true}).fill(v);event(n)};
            if(label.startsWith('after')){await button('查看八字命盘').click();event('查看八字命盘');await page.getByRole('heading',{name:'出生信息',exact:true}).waitFor();
-            const values=[];for(const n of ['出生年','月','日','出生时间','性别'])values.push(await page.getByLabel(n,{exact:true}).inputValue());values.push(await page.getByPlaceholder('例如 上海、Chengdu').inputValue());trace.prefill=values;
+            const values=[];for(const n of ['出生年','月','日','出生时间'])values.push(await page.getByLabel(n,{exact:true}).inputValue());values.push(await page.getByRole('combobox',{name:'性别',exact:true}).inputValue());values.push(await page.getByPlaceholder('例如 上海、Chengdu').inputValue());trace.prefill=values;
             if(values.join('|')!=='1990|5|3|14:00|female|上海')throw Error('unexpected draft '+values);
             const birthFile=join(env.DSH_HOME,'kaitu-fortune','birth.json');try{await readFile(birthFile);throw Error('birth already saved')}catch(e){if(e.code!=='ENOENT')throw e}trace.unsaved=true;
             await button('保存').click();event('确认保存');await page.getByRole('heading',{name:'八字',exact:true}).waitFor();const saved=JSON.parse(await readFile(birthFile,'utf8'));if(saved.year!==1990||saved.city.zh!=='上海')throw Error('saved birth differs');trace.saved=true;}else{
