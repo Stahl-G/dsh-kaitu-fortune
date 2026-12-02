@@ -1,0 +1,151 @@
+name: W5 first chart
+on:
+  push:
+    branches: [codex/1202b24-w5-first-chart-measure]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d12f1b9dadaa10393a24091ecdeb19ddd50b9285
+          path: before
+      - uses: actions/checkout@v4
+        with:
+          ref: 55bfb90d1891c069bcbf416c5d18da40379d62c8
+          path: after
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.22.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install and verify
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+          for v in before after; do
+            (cd "$v" && pnpm install --frozen-lockfile)
+            mkdir -p "$RUNNER_TEMP/pack/$v"
+            (cd "$v" && pnpm pack --pack-destination "$RUNNER_TEMP/pack/$v")
+          done
+          mkdir -p "$RUNNER_TEMP/w5-browser"
+          cd "$RUNNER_TEMP/w5-browser"
+          npm install --no-save @playwright/test@1.56.1
+          curl -fsSLo native-dsh-helpers.ts https://raw.githubusercontent.com/Stahl-G/dsh-novel-workspace/08978ff20ae0583092ff60572f1c0f86a9119025/scripts/native-dsh-helpers.ts
+      - name: Install DSH 0.2.2-rc.4
+        run: |
+          mkdir -p "$RUNNER_TEMP/n3-host"
+          cd "$RUNNER_TEMP/n3-host"
+          echo '{"private":true,"dependencies":{"@deepseek-ai/dsh":"0.2.2-rc.4"}}' > package.json
+          printf '%s\n' 'packages: ["."]' 'nodeLinker: hoisted' 'allowBuilds:' "  '@deepseek-ai/dsh-subprocess-local': true" '  node-pty: true' '  koffi: true' "  '@google/genai': false" '  node-addon-require-builtin: false' '  protobufjs: false' > pnpm-workspace.yaml
+          pnpm install
+      - name: Alternate ten pairs in fresh homes
+        run: |
+          cat > "$RUNNER_TEMP/w5-browser/journey.mjs" <<'N3_EOF'
+          import {spawn,spawnSync} from 'node:child_process';
+          import {mkdtemp,mkdir,rm,readFile,writeFile,readdir} from 'node:fs/promises';
+          import {tmpdir} from 'node:os';
+          import {join} from 'node:path';
+          import {createServer} from 'node:http';
+          import {chromium} from '@playwright/test';
+          import {authorizeDsh,freePort,isolateFirstUseWorkspace,rpc,stopDshProcess} from './native-dsh-helpers.ts';
+          const [bin,archive,dir,label,width,locale]=process.argv.slice(2);
+          const root=await mkdtemp(join(tmpdir(),'n3-'));
+          const prompt='帮我排一下八字，1990 年 5 月 3 日下午两点在上海出生';
+          const chapter='# 第一章 归来\n\n铜钟再次敲响时，林舟记得上一次落雪的日子。';
+          const file='正文.md';
+          let resumed=false, requested=false;
+          const fixture=createServer(async(req,res)=>{
+           let raw='';for await(const chunk of req)raw+=chunk;
+           if(req.url?.endsWith('/v1/messages')!==true){res.writeHead(404).end();return}
+           const payload=JSON.parse(raw);
+           const result=payload.messages.some(m=>Array.isArray(m.content)&&m.content.some(b=>b.type==='tool_result'));
+           const turn=JSON.stringify(payload.messages).includes(prompt);
+           if(!turn){res.writeHead(422).end();return}
+           const gender=JSON.stringify(payload.messages).includes('合成资料，女'); const speak=result||!gender;
+           if(result)resumed=true;else if(gender)requested=true;
+           res.writeHead(200,{'content-type':'text/event-stream'});
+           const emit=(type,data)=>res.write('event: '+type+'\ndata: '+JSON.stringify({type,...data})+'\n\n');
+           emit('message_start',{message:{id:'msg_'+crypto.randomUUID(),type:'message',role:'assistant',model:'fixture',content:[],stop_reason:null,usage:{input_tokens:12,output_tokens:0}}});
+           emit('content_block_start',{index:0,content_block:speak?{type:'text',text:''}:{type:'tool_use',id:'call_n3',name:'fortune_bazi',input:{}}});
+           if(speak)emit('content_block_delta',{index:0,delta:{type:'text_delta',text:result?'已排好八字。':'请补充出生性别。'}});
+           else for(const s of JSON.stringify({gender:'female',birthYear:1990,birthMonth:5,birthDay:3,birthHour:14,birthMinute:0,birthPlace:'上海',longitude:121.47,timezone:'Asia/Shanghai'}).match(/.{1,12}/gu)){emit('content_block_delta',{index:0,delta:{type:'input_json_delta',partial_json:s}});await new Promise(r=>setTimeout(r,100))}
+           emit('content_block_stop',{index:0});emit('message_delta',{delta:{stop_reason:speak?'end_turn':'tool_use',stop_sequence:null},usage:{output_tokens:20}});emit('message_stop',{});res.end();
+          });
+          await new Promise(r=>fixture.listen(0,'127.0.0.1',r));
+          const origin='http://127.0.0.1:'+await freePort();
+          const env={PATH:process.env.PATH,HOME:root,DSH_HOME:join(root,'dsh'),DSH_AGENTS_HOME:join(root,'agents'),DSH_TELEMETRY_DISABLED:'1',DEEPSEEK_API_KEY:'synthetic-local',DEEPSEEK_BASE_URL:'http://127.0.0.1:'+fixture.address().port+'/anthropic'};
+          let browser,child,page;
+          const trace={label,width,locale,steps:[]};let t=performance.now();
+          const event=s=>trace.steps.push([s,Math.round(performance.now()-t)]);
+          try{
+           await mkdir(dir,{recursive:true});const install=spawnSync(process.execPath,[bin,'plugin','--profile','web','add',archive],{env,cwd:root,encoding:'utf8'});if(install.status!==0)throw Error(install.stderr+install.stdout);
+           await isolateFirstUseWorkspace(env.DSH_HOME,join(root,'documents'));
+           const logs=[]; child=spawn(process.execPath,[bin,'web','--no-open','--port',new URL(origin).port],{env,cwd:root});
+           for(const stream of [child.stdout,child.stderr])stream.on('data',c=>logs.push(String(c)));
+           const url=await authorizeDsh(origin,logs);
+           browser=await chromium.launch(process.env.N3_CHROME?{executablePath:process.env.N3_CHROME}:{channel:'chrome'});
+           page=await browser.newPage({viewport:{width:Number(width),height:900},locale});page.on('pageerror',e=>(trace.errors??=[]).push(e.message));
+           await page.goto(url);await page.getByRole('button',{name:/^(?:Continue|继续)$/u}).click();event('继续');
+           page.setDefaultTimeout(8000);
+           const edit=page.locator('[data-composer-seat] textarea,[data-composer-seat] [contenteditable="true"]').first();
+           await page.getByRole('dialog').waitFor({state:'detached'});
+           await page.getByRole('button',{name:/^(?:Choose workspace|选择工作区)$/u}).filter({hasText:/默认工作区|Default workspace/iu}).waitFor();
+           await edit.fill(prompt);event('输入原句');
+           const allow=page.getByRole('button',{name:/^(?:Allow once|允许一次)$/u});
+           
+           const send=page.getByRole('button',{name:/^(?:Send message|发送消息)$/u});
+           await page.evaluate(()=>{window.m={};document.addEventListener('click',()=>window.m.start??=performance.now(),{capture:true});function frame(){const s=window.m;if(s.start){const tab=document.querySelector('#fortune-tab-chinese');if(tab?.getBoundingClientRect().width)s.workbench??=performance.now()-s.start;const p=document.querySelector('#fortune-panel');if(p?.innerText.includes('年柱')&&p.innerText.includes('时柱'))s.chart??=performance.now()-s.start}requestAnimationFrame(frame)}frame()});
+           t=performance.now();await send.click();event('发送原句');await page.locator('p').filter({hasText:'请补充出生性别。'}).last().waitFor();event('看到性别补问');await edit.fill('合成资料，女');await send.click();event('补充性别');
+           const done=page.locator('p').filter({hasText:'已排好八字。'}).last();const deadline=Date.now()+12000;
+           while(!await done.isVisible()&&Date.now()<deadline){if(await allow.isVisible()){await allow.click();event('允许一次')}await page.waitForTimeout(80)}await done.waitFor();event('收到排盘回执');
+           const button=name=>page.getByRole('button',{name,exact:true});const tab=name=>page.getByRole('tab',{name,exact:true});const fill=async(n,v)=>{await page.getByLabel(n,{exact:true}).fill(v);event(n)};
+           if(label.startsWith('after')){await button('查看八字命盘').click();event('查看八字命盘');await page.getByRole('heading',{name:'出生信息',exact:true}).waitFor();
+            const values=[];for(const n of ['出生年','月','日','出生时间','性别'])values.push(await page.getByLabel(n,{exact:true}).inputValue());values.push(await page.getByPlaceholder('例如 上海、Chengdu').inputValue());trace.prefill=values;
+            if(values.join('|')!=='1990|5|3|14:00|female|上海')throw Error('unexpected draft '+values);
+            const birthFile=join(env.DSH_HOME,'kaitu-fortune','birth.json');try{await readFile(birthFile);throw Error('birth already saved')}catch(e){if(e.code!=='ENOENT')throw e}trace.unsaved=true;
+            await button('保存').click();event('确认保存');await page.getByRole('heading',{name:'八字',exact:true}).waitFor();const saved=JSON.parse(await readFile(birthFile,'utf8'));if(saved.year!==1990||saved.city.zh!=='上海')throw Error('saved birth differs');trace.saved=true;}else{
+            const entry=button('命理与星象');if(!await entry.isVisible()){const sidebar=page.getByRole('button',{name:/打开侧边栏|Open sidebar/i}).first();if(await sidebar.isVisible()){await sidebar.click();event('打开侧边栏')}}
+            if(await entry.isVisible()) await entry.click();else{await page.locator('nav button[aria-haspopup="menu"]').click();event('更多面板');await page.getByText('命理与星象',{exact:true}).last().click()}event('打开命理与星象');await tab('中式').click();event('中式');
+            await fill('出生年','1990');await fill('月','5');await fill('日','3');await fill('出生时间','14:00');await page.getByPlaceholder('例如 上海、Chengdu').fill('上海');await page.locator('form button').filter({hasText:'上海'}).first().click();event('选上海');await button('保存').click();event('保存')}
+           await page.getByRole('heading',{name:'八字',exact:true}).waitFor();await page.getByText('时柱',{exact:true}).waitFor();await page.waitForFunction(()=>window.m.chart);Object.assign(trace,await page.evaluate(()=>window.m));delete trace.start;
+           const chartBox=page.getByRole('heading',{name:'八字',exact:true}).locator('..').locator('xpath=ancestor-or-self::section[1]');trace.pillars=await chartBox.innerText();if(!trace.pillars.includes('真太阳时')||!trace.pillars.includes('藏')&&!trace.pillars.includes('路旁土'))throw Error('original chart missing');await chartBox.scrollIntoViewIfNeeded();await page.screenshot({path:join(dir,label+'-chart.png')});
+           {page.once('dialog',d=>d.accept());await button('删除我的资料').click();await page.getByRole('heading',{name:'出生信息',exact:true}).waitFor()}await tab('塔罗').click();event('打开塔罗');trace.tarotForm=await page.locator('form').isVisible();trace.tarotEdit=await button('修改出生信息').isVisible();await page.screenshot({path:join(dir,label+'-tarot.png')});
+           if(label==='after-1'){await tab('中式').click();await fill('出生年','1990');await fill('月','5');await fill('日','3');await page.getByRole('checkbox',{name:/不确定具体时间/}).check();await fill('大约从','08:00');await fill('到','10:30');await page.getByPlaceholder('例如 上海、Chengdu').fill('上海');await page.locator('form button').filter({hasText:'上海'}).first().click();await button('保存').click();const choice=page.getByRole('button',{name:/日 .+时$/});await choice.first().waitFor();trace.options=await choice.allTextContents();await choice.last().click();await page.getByRole('heading',{name:'八字',exact:true}).waitFor();trace.picked=await choice.last().getAttribute('aria-pressed');await page.screenshot({path:join(dir,label+'-candidates.png')})}
+           trace.resumed=resumed;trace.requested=requested;
+          }catch(e){trace.failure=String(e);if(page)trace.screen=(await page.locator('body').ariaSnapshot().catch(()=>'' )).slice(-6500)}finally{console.log(JSON.stringify(trace));await mkdir(dir,{recursive:true});await writeFile(join(dir,label+'.json'),JSON.stringify(trace));await browser?.close();if(child)await stopDshProcess(child);fixture.close();await rm(root,{recursive:true,force:true})}
+          N3_EOF
+          mkdir -p "$RUNNER_TEMP/w5-results"
+          for n in $(seq 1 10); do
+            width=1280; locale=zh-CN
+            case "$n" in 2|6|10) locale=en-US;; 3|7) width=390;; 4|8) width=390; locale=en-US;; esac
+            for v in before after; do
+              node --experimental-strip-types "$RUNNER_TEMP/w5-browser/journey.mjs" "$RUNNER_TEMP/n3-host/node_modules/@deepseek-ai/dsh/lib/bin.js" "$RUNNER_TEMP"/pack/"$v"/*.tgz "$RUNNER_TEMP/w5-results" "$v-$n" "$width" "$locale"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: w5-first-chart
+          path: ${{ runner.temp }}/w5-results
+      - name: Check all outcomes
+        run: |
+          python3 - <<'PY'
+          import glob,json,os
+          rows=[json.load(open(p)) for p in glob.glob(os.environ['RUNNER_TEMP']+'/w5-results/*.json')]
+          assert len(rows)==20
+          for r in rows:
+              print({k:v for k,v in r.items() if k!='screen'})
+          from statistics import median
+          from math import ceil
+          for version in ('before','after'):
+              subset=[r for r in rows if r['label'].startswith(version+'-')]
+              for key in ('workbench','chart'):
+                  samples=sorted(r[key] for r in subset if key in r)
+                  print(version,key,'n',len(samples),'median',median(samples) if samples else None,'p95',samples[ceil(.95*len(samples))-1] if samples else None)
+          assert all(r.get('unsaved') and r.get('saved') and not r['tarotForm'] for r in rows if r['label'].startswith('after-'))
+          assert all(r.get('chart') and r.get('workbench') and r.get('resumed') and not r.get('failure') and not r.get('errors') for r in rows)
+          PY
