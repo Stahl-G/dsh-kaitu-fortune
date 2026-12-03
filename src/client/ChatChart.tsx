@@ -62,17 +62,23 @@ export function ChartTool({ turn, useChat, open }: TurnProps & { open: Notify })
     }
   });
   if (!raw) return null;
-  const args = JSON.parse(raw);
-  const draft: BirthDraft = {
-    calendar: args.calendarType ?? "solar",
-    leapMonth: args.isLeapMonth,
-    year: args.birthYear,
-    month: args.birthMonth,
-    day: args.birthDay,
-    time: { hour: args.birthHour, minute: args.birthMinute ?? 0 },
-    gender: args.gender,
-    birthPlace: args.birthPlace,
-  };
+  let draft: BirthDraft;
+  try {
+    const args = JSON.parse(raw);
+    if (!args || typeof args !== "object" || Array.isArray(args)) return null;
+    draft = {
+      calendar: args.calendarType ?? "solar",
+      leapMonth: args.isLeapMonth,
+      year: args.birthYear,
+      month: args.birthMonth,
+      day: args.birthDay,
+      time: { hour: args.birthHour, minute: args.birthMinute ?? 0 },
+      gender: args.gender,
+      birthPlace: args.birthPlace,
+    };
+  } catch {
+    return null;
+  }
   return (
     <button type="button" onClick={() => open(draft)}>
       查看八字命盘

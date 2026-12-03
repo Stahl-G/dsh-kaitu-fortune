@@ -148,7 +148,6 @@ export function FortunePage({
             {!embedded && (
               <header className={css.pageTitle}>
                 <h1>命理与星象</h1>
-                <p>MBTI、中式命理、星盘与塔罗</p>
               </header>
             )}
             <div className={css.toolbar}>
@@ -211,9 +210,7 @@ export function FortunePage({
                   }
                 />
               ) : (
-                birth && (
-                  <p className={css.small}>{birthLine(birth)} · 只存在这台电脑上，不进开图资料，也不同步</p>
-                )
+                birth && <p className={css.small}>{birthLine(birth)}</p>
               ))}
             <div
               key={version}
@@ -258,20 +255,19 @@ export function FortunePage({
               <section className={css.card} aria-labelledby="fortune-stored">
                 <div className={css.heading}>
                   <h2 id="fortune-stored">我的资料</h2>
-                  <span>只在这台电脑上</span>
                 </div>
                 <p className={css.small}>
                   {birth ? "出生信息 1 份" : "没有出生信息"} · 抽牌、起卦记录 {stored.draws} 条 · 解读{" "}
                   {stored.readings} 条 · MBTI 记录 {stored.mbti} 条
-                  {stored.mbtiDraft ? "（有未完成测试）" : ""} · 存放在 {stored.dir}
+                  {stored.mbtiDraft ? "（有未完成测试）" : ""}
                 </p>
-                <p className={css.small}>
-                  每条解读都连同当时发给模型的全文一起存着，包括盘面的计算结果，以及旧版「结合近况」当时带上的开图资料原文；删除单条解读或「删除我的资料」时一起删除。
-                </p>
-                <p className={css.small}>
-                  MBTI 答案、类型和 AI
-                  猜测也保存在插件目录。卸载插件不会删除资料；要清掉，请在卸载前点下面的按钮。
-                </p>
+                <input
+                  aria-label="资料目录"
+                  readOnly
+                  value={stored.dir}
+                  style={{ width: "100%", boxSizing: "border-box" }}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
                 <p className={css.small}>
                   <a href="https://github.com/Stahl-G/dsh-kaitu-fortune" target="_blank" rel="noreferrer">
                     插件源码与许可

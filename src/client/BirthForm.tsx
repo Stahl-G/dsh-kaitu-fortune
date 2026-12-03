@@ -95,7 +95,6 @@ export function BirthForm({
     <form className={`${css.card} ${css.form}`} onSubmit={submit} aria-busy={saving}>
       <div className={css.heading}>
         <h2>出生信息</h2>
-        <span>只存在这台电脑上，不进开图资料，也不同步</span>
       </div>
       <div className={css.choices} aria-label="历法">
         <button type="button" aria-pressed={calendar === "solar"} onClick={() => setCalendar("solar")}>
@@ -208,9 +207,6 @@ export function BirthForm({
           不确定具体时间，只记得大概范围
         </label>
       </div>
-      {!exact && (
-        <p className={css.small}>保存时会把范围里每种可能的时辰都排出来，你再挑一个；不会默认成子时。</p>
-      )}
       {error && (
         <p className={css.notice} role="alert">
           {error}

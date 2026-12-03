@@ -126,3 +126,41 @@ test("a mounted workbench replaces form fields for each handoff and does not sav
     vi.unstubAllGlobals();
   }
 });
+
+test("keeps the reply tail when chart arguments are not valid JSON", () => {
+  vi.stubGlobal("React", React);
+  const view = create(
+    React.createElement(
+      "footer",
+      null,
+      "回复完毕",
+      React.createElement(ChartTool, {
+        turn: { turn: 1 },
+        useChat: (select) =>
+          select({
+            locations: { getTurn: () => ["chart"] },
+            nodes: {
+              get: () => ({
+                kind: "tool-call",
+                data: {
+                  root: {
+                    kind: "tool-result",
+                    name: "fortune_bazi",
+                    call: { argsRaw: "格式错误" },
+                  },
+                },
+              }),
+            },
+          }),
+        open: vi.fn(),
+      }),
+    ),
+  );
+  try {
+    expect(view.toJSON()).toMatchObject({ type: "footer", children: ["回复完毕"] });
+    expect(view.root.findAllByType("button")).toHaveLength(0);
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
+});
