@@ -94,7 +94,7 @@ const host = await build({
   outfile: "dist/index.js",
   bundle: true,
   platform: "node",
-  target: "node24.9",
+  target: "node24.22.3",
   format: "esm",
   external: ["@deepseek-ai/cordis", "@deepseek-ai/dsh-typert-protocol"],
   legalComments: "none",
