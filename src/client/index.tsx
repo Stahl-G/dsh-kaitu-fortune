@@ -18,17 +18,8 @@ import { ChartTool, chartHandoff } from "./ChatChart.js";
 
 export const inject = ["slots", "remote", "layout"];
 const panel = "kaitu-fortune" as MainPanelId;
-declare global {
-  interface Window {
-    __kaituFortuneStyles: string;
-  }
-}
 
 export async function apply(ctx: Context) {
-  const style = document.createElement("style");
-  style.textContent = window.__kaituFortuneStyles;
-  document.head.append(style);
-  ctx.effect(() => () => style.remove());
   const unmount = await ctx.remote.$mount(contribution);
   ctx.effect(() => unmount);
   ctx.plugin({
