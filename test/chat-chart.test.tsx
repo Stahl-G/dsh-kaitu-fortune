@@ -8,6 +8,7 @@ vi.mock("../src/client/Mbti.js", () => ({ Mbti: () => null }));
 
 test("delivers the clicked tool birth draft before mount and on subsequent clicks", async () => {
   vi.stubGlobal("React", React);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const args = {
     gender: "female",
     birthYear: 1990,
@@ -21,24 +22,31 @@ test("delivers the clicked tool birth draft before mount and on subsequent click
   };
   const handoff = chartHandoff();
   const open = vi.fn();
-  const view = create(
-    React.createElement(ChartTool, {
-      turn: { turn: 2 },
-      useChat: (select) =>
-        select({
-          locations: { getTurn: (turn) => (turn === 2 ? ["chart"] : []) },
-          nodes: {
-            get: () => ({
-              kind: "tool-call",
-              data: {
-                root: { kind: "tool-result", name: "fortune_bazi", call: { argsRaw: JSON.stringify(args) } },
-              },
-            }),
-          },
-        }),
-      open: handoff.open,
-    }),
-  );
+  let view!: ReturnType<typeof create>;
+  act(() => {
+    view = create(
+      React.createElement(ChartTool, {
+        turn: { turn: 2 },
+        useChat: (select) =>
+          select({
+            locations: { getTurn: (turn) => (turn === 2 ? ["chart"] : []) },
+            nodes: {
+              get: () => ({
+                kind: "tool-call",
+                data: {
+                  root: {
+                    kind: "tool-result",
+                    name: "fortune_bazi",
+                    call: { argsRaw: JSON.stringify(args) },
+                  },
+                },
+              }),
+            },
+          }),
+        open: handoff.open,
+      }),
+    );
+  });
   try {
     act(() => view.root.findByType("button").props.onClick());
     const disconnect = handoff.connect(open);
@@ -58,13 +66,14 @@ test("delivers the clicked tool birth draft before mount and on subsequent click
     act(() => view.root.findByType("button").props.onClick());
     expect(open).toHaveBeenCalledTimes(2);
   } finally {
-    view.unmount();
+    act(() => view.unmount());
     vi.unstubAllGlobals();
   }
 });
 
 test("a mounted workbench replaces form fields for each handoff and does not save the drafts", async () => {
   vi.stubGlobal("React", React);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", { location: { hash: "" } });
   vi.stubGlobal("document", { documentElement: { style: {} }, body: { hasAttribute: () => false } });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
@@ -122,45 +131,49 @@ test("a mounted workbench replaces form fields for each handoff and does not sav
     expect(inputs().some((i) => i.props.value === "成都")).toBe(true);
     expect(operations).not.toContain("saveBirth");
   } finally {
-    view?.unmount();
+    if (view) act(() => view?.unmount());
     vi.unstubAllGlobals();
   }
 });
 
 test("keeps the reply tail when chart arguments are not valid JSON", () => {
   vi.stubGlobal("React", React);
-  const view = create(
-    React.createElement(
-      "footer",
-      null,
-      "回复完毕",
-      React.createElement(ChartTool, {
-        turn: { turn: 1 },
-        useChat: (select) =>
-          select({
-            locations: { getTurn: () => ["chart"] },
-            nodes: {
-              get: () => ({
-                kind: "tool-call",
-                data: {
-                  root: {
-                    kind: "tool-result",
-                    name: "fortune_bazi",
-                    call: { argsRaw: "格式错误" },
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let view!: ReturnType<typeof create>;
+  act(() => {
+    view = create(
+      React.createElement(
+        "footer",
+        null,
+        "回复完毕",
+        React.createElement(ChartTool, {
+          turn: { turn: 1 },
+          useChat: (select) =>
+            select({
+              locations: { getTurn: () => ["chart"] },
+              nodes: {
+                get: () => ({
+                  kind: "tool-call",
+                  data: {
+                    root: {
+                      kind: "tool-result",
+                      name: "fortune_bazi",
+                      call: { argsRaw: "格式错误" },
+                    },
                   },
-                },
-              }),
-            },
-          }),
-        open: vi.fn(),
-      }),
-    ),
-  );
+                }),
+              },
+            }),
+          open: vi.fn(),
+        }),
+      ),
+    );
+  });
   try {
     expect(view.toJSON()).toMatchObject({ type: "footer", children: ["回复完毕"] });
     expect(view.root.findAllByType("button")).toHaveLength(0);
   } finally {
-    view.unmount();
+    act(() => view.unmount());
     vi.unstubAllGlobals();
   }
 });

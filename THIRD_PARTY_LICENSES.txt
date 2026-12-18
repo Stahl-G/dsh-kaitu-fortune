@@ -40,7 +40,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-== @deepseek-ai/dsh-typert-protocol@0.2.2-rc.4 (MIT)
+== @deepseek-ai/dsh-typert-protocol@0.3.0-rc.2 (MIT)
 打进：dist/client.js
 仓库：https://github.com/deepseek-ai/deepseek-harness.git
 许可原文取自包内 LICENSE
@@ -2454,7 +2454,7 @@ For more information, please see
 <http://creativecommons.org/publicdomain/zero/1.0/>
 
 
-== zod@4.4.3 (MIT)
+== zod@4.6.6 (MIT)
 打进：dist/index.js、dist/client.js
 仓库：https://github.com/colinhacks/zod.git
 许可原文取自包内 LICENSE

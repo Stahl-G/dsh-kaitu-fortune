@@ -28,6 +28,7 @@ test("leaving while materials are prepared cancels handoff and preserves the MBT
     return () => notify(undefined);
   };
   vi.stubGlobal("React", React);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", {
     location: { hash: "" },
     addEventListener: vi.fn(),

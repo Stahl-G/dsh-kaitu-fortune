@@ -94,7 +94,7 @@ const host = await build({
   outfile: "dist/index.js",
   bundle: true,
   platform: "node",
-  target: "node24.9",
+  target: "node24.22.3",
   format: "esm",
   external: ["@deepseek-ai/cordis", "@deepseek-ai/dsh-typert-protocol"],
   legalComments: "none",
@@ -179,23 +179,19 @@ const client = await build({
   banner: {
     js: `window.__ModuleLoader__.load({id:"kaitu-fortune",factory:(require)=>{var module={exports:{}};var exports=module.exports;`,
   },
-  footer: { js: "return module.exports;}});" },
+  footer: { js: "return module.exports;}" },
 });
+const stylesheet = [...css]
+  .sort(
+    ([a], [b]) =>
+      Number(basename(a) !== "Fortune.module.css") - Number(basename(b) !== "Fortune.module.css") ||
+      a.localeCompare(b),
+  )
+  .map(([, code]) => code)
+  .join("\n");
 writeFileSync(
   "dist/client.js",
-  client.outputFiles[0].text.replace(
-    "var exports=module.exports;",
-    `var exports=module.exports;window.__kaituFortuneStyles=${JSON.stringify(
-      [...css]
-        .sort(
-          ([a], [b]) =>
-            Number(basename(a) !== "Fortune.module.css") - Number(basename(b) !== "Fortune.module.css") ||
-            a.localeCompare(b),
-        )
-        .map(([, code]) => code)
-        .join("\n"),
-    )};`,
-  ),
+  `${client.outputFiles[0].text.trimEnd()},meta:()=>({stylesheets:{"dist/client.css":{text:()=>${JSON.stringify(stylesheet)}}}})});`,
 );
 
 // 打包时去掉了源码里的版权注释，所以按 esbuild 实际打进 dist 的文件把用到的包列出来，附上许可全文。
